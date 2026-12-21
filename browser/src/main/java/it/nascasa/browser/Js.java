@@ -17,6 +17,20 @@ final class Js {
                 + quote(text) + ")";
     }
 
+    /** Cancella `del` caratteri prima del cursore e poi scrive `text` (specchia il campo del telefono). */
+    static String edit(int del, String text) {
+        return "(function(d,t){var e=document.activeElement;"
+                + "while(e&&e.shadowRoot&&e.shadowRoot.activeElement)e=e.shadowRoot.activeElement;if(!e)return;"
+                + "if(e.isContentEditable){for(var i=0;i<d;i++)document.execCommand('delete');if(t)document.execCommand('insertText',false,t);return}"
+                + "if(e.tagName!=='INPUT'&&e.tagName!=='TEXTAREA')return;"
+                + "var v=e.value,n=e.selectionEnd==null?v.length:e.selectionEnd,s=e.selectionStart==null?n:e.selectionStart;"
+                + "var a=(s!==n)?s:Math.max(0,s-d);"
+                + "var set=Object.getOwnPropertyDescriptor(Object.getPrototypeOf(e),'value').set;"
+                + "set.call(e,v.slice(0,a)+t+v.slice(n));try{e.selectionStart=e.selectionEnd=a+t.length}catch(x){}"
+                + "e.dispatchEvent(new InputEvent('input',{bubbles:true,data:t||null,inputType:t?'insertText':'deleteContentBackward'}))})("
+                + del + "," + quote(text) + ")";
+    }
+
     /** Scorre il riquadro sotto il puntatore (o la pagina). x,y in pixel della vista, W = larghezza della vista. */
     static String scroll(float x, float y, float dx, float dy, float viewW) {
         return "(function(x,y,dx,dy,W){var vv=window.visualViewport,vw=vv?vv.width:innerWidth,k=vw/W;"

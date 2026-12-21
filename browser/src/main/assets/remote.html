@@ -2,7 +2,7 @@
 <html lang="it">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover,interactive-widget=resizes-content">
 <meta name="theme-color" content="#f2f2f7">
 <title>Telecomando TV</title>
 <style>
@@ -35,6 +35,13 @@ body{display:flex;flex-direction:column;padding:max(env(safe-area-inset-top),12p
 .dpad .ok{width:min(104px,100%);height:min(104px,100%);font-size:26px;font-weight:700;background:var(--acc);color:#fff}
 textarea{flex:1;min-height:120px;background:var(--card);color:var(--tx);border:0;border-radius:24px;padding:16px;font-size:19px;outline:none;resize:none;user-select:text}
 .page .url{flex:none}
+.typing{display:flex;gap:8px;align-items:center}
+.rb.sm{width:46px;height:46px;flex:none}
+.padrow{flex:1;min-height:150px;display:flex;gap:10px}
+.padrow #pad{min-height:0}
+#strip{width:58px;border-radius:29px;background:var(--card);touch-action:none;display:flex;flex-direction:column;align-items:center;justify-content:space-between;padding:14px 0;color:#c7c7cc;font-size:12px;font-weight:600}
+#strip i{font-style:normal;writing-mode:vertical-rl;color:var(--mut)}
+#strip.act{background:#e9f2ff}
 .hint{color:var(--mut);font-size:14px;text-align:center}
 .pill{height:54px;border-radius:999px;border:0;background:var(--acc);color:#fff;font-size:17px;font-weight:700;width:100%}
 .tabs{display:flex;background:#fff;margin:0 -16px;padding:8px 8px max(env(safe-area-inset-bottom),10px);box-shadow:0 -1px 0 #e5e5ea}
@@ -49,8 +56,16 @@ textarea{flex:1;min-height:120px;background:var(--card);color:var(--tx);border:0
   <button id="go" class="go" aria-label="Vai"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 5l7 7-7 7"/></svg></button>
 </div>
 <div class="page on" id="p-pad">
-  <div id="pad"><div style="color:#c7c7cc"><svg width="56" height="56" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 11V5a1.5 1.5 0 0 1 3 0v5m0 0V4a1.5 1.5 0 0 1 3 0v6m0 0V6a1.5 1.5 0 0 1 3 0v9a6 6 0 0 1-6 6h-1a6 6 0 0 1-5-3l-3-5a1.5 1.5 0 0 1 2.5-1.5L9 14"/></svg></div>Muovi il dito qui<br>per spostare il puntatore<br><b>Tocca per cliccare</b><br>Due dita per scorrere la pagina</div>
-  <div class="row"><div class="rw"><button class="rb " data-k="back"><svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5l-7 7 7 7"/></svg></button><span>Indietro</span></div><div class="rw"><button class="rb " data-n="home"><svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 11l8-7 8 7v9a1 1 0 0 1-1 1h-4v-6h-6v6H5a1 1 0 0 1-1-1z"/></svg></button><span>Home</span></div><div class="rw"><button class="rb acc big" data-t="click"><svg width="34" height="34" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3.5" fill="currentColor"/></svg></button><span>Clic</span></div><div class="rw"><button class="rb " data-k="menu"><svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="6" cy="12" r="1.3"/><circle cx="12" cy="12" r="1.3"/><circle cx="18" cy="12" r="1.3"/></svg></button><span>Menu</span></div></div>
+  <div class="typing">
+    <input id="kb" class="url" placeholder="Scrivi qui: il testo va nella TV" enterkeyhint="send" autocapitalize="off" autocomplete="off" autocorrect="off" spellcheck="false">
+    <button class="rb sm" data-bs aria-label="Cancella"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 6H9l-6 6 6 6h12z"/><path d="M12 9.5l5 5M17 9.5l-5 5"/></svg></button>
+    <button class="rb sm grn" data-k="enter" data-clr aria-label="Invio"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 5v7a2 2 0 0 1-2 2H5"/><path d="M9 10l-4 4 4 4"/></svg></button>
+  </div>
+  <div class="padrow">
+    <div id="pad"><div style="color:#c7c7cc"><svg width="48" height="48" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 11V5a1.5 1.5 0 0 1 3 0v5m0 0V4a1.5 1.5 0 0 1 3 0v6m0 0V6a1.5 1.5 0 0 1 3 0v9a6 6 0 0 1-6 6h-1a6 6 0 0 1-5-3l-3-5a1.5 1.5 0 0 1 2.5-1.5L9 14"/></svg></div>Muovi il dito: si muove il puntatore<br><b>Tocca = clic</b><br>Spingi verso il bordo: la pagina scorre</div>
+    <div id="strip"><span><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 15l7-7 7 7"/></svg></span><i>Scorri</i><span><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 9l7 7 7-7"/></svg></span></div>
+  </div>
+  <div class="row"><div class="rw"><button class="rb " data-k="back"><svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5l-7 7 7 7"/></svg></button><span>Indietro</span></div><div class="rw"><button class="rb " data-n="home"><svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 11l8-7 8 7v9a1 1 0 0 1-1 1h-4v-6h-6v6H5a1 1 0 0 1-1-1z"/></svg></button><span>Home</span></div><div class="rw"><button class="rb acc big" data-t="click" data-clr><svg width="34" height="34" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3.5" fill="currentColor"/></svg></button><span>Clic</span></div><div class="rw"><button class="rb " data-k="menu"><svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="6" cy="12" r="1.3"/><circle cx="12" cy="12" r="1.3"/><circle cx="18" cy="12" r="1.3"/></svg></button><span>Menu</span></div></div>
 </div>
 <div class="page" id="p-keys">
   <div class="dpad">
@@ -61,11 +76,6 @@ textarea{flex:1;min-height:120px;background:var(--card);color:var(--tx);border:0
   <div class="row"><div class="rw"><button class="rb " data-k="back"><svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5l-7 7 7 7"/></svg></button><span>Indietro</span></div><div class="rw"><button class="rb " data-n="home"><svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 11l8-7 8 7v9a1 1 0 0 1-1 1h-4v-6h-6v6H5a1 1 0 0 1-1-1z"/></svg></button><span>Home</span></div><div class="rw"><button class="rb " data-n="reload"><svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 11a8 8 0 1 0-2.3 5.7"/><path d="M20 4v7h-7"/></svg></button><span>Ricarica</span></div><div class="rw"><button class="rb " data-k="menu"><svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="6" cy="12" r="1.3"/><circle cx="12" cy="12" r="1.3"/><circle cx="18" cy="12" r="1.3"/></svg></button><span>Menu</span></div></div>
   <div class="row"><div class="rw"><button class="rb " data-k="pgup" data-rep><svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 11l6-6 6 6M6 19l6-6 6 6"/></svg></button><span>Pagina su</span></div><div class="rw"><button class="rb " data-k="pgdn" data-rep><svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 5l6 6 6-6M6 13l6 6 6-6"/></svg></button><span>Pagina giù</span></div><div class="rw"><button class="rb " data-z="-1"><svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="6.5"/><path d="M16 16l5 5M8 11h6"/></svg></button><span>Testo −</span></div><div class="rw"><button class="rb " data-z="1"><svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="6.5"/><path d="M16 16l5 5M11 8v6M8 11h6"/></svg></button><span>Testo +</span></div></div>
 </div>
-<div class="page" id="p-kb">
-  <textarea id="kb" placeholder="Scrivi qui: il testo appare sulla TV…" autocapitalize="off" autocorrect="off" spellcheck="false"></textarea>
-  <div class="hint">Prima tocca la casella di ricerca sulla TV, poi scrivi qui.</div>
-  <div class="row"><div class="rw"><button class="rb " data-k="bs" data-rep><svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 6H9l-6 6 6 6h12z"/><path d="M12 9.5l5 5M17 9.5l-5 5"/></svg></button><span>Cancella</span></div><div class="rw"><button class="rb grn big" data-k="enter"><svg width="34" height="34" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 5v7a2 2 0 0 1-2 2H5"/><path d="M9 10l-4 4 4 4"/></svg></button><span>Invio</span></div><div class="rw"><button class="rb acc" data-k="enter"><svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="6.5"/><path d="M16 16l5 5"/></svg></button><span>Cerca</span></div></div>
-</div>
 <div class="page" id="p-vid">
   <div class="row" style="margin-top:6px"><div class="rw"><button class="rb " data-s="-10"><svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5l-7 7 7 7"/></svg></button><span>−10 s</span></div><div class="rw"><button class="rb acc big" data-m="toggle"><svg width="34" height="34" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M8 5l11 7-11 7z" fill="currentColor"/></svg></button><span>Play / Pausa</span></div><div class="rw"><button class="rb " data-s="10"><svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 5l7 7-7 7"/></svg></button><span>+10 s</span></div></div>
   <div class="row"><div class="rw"><button class="rb " data-m="page"><svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="14" rx="3"/><path d="M10 9.5v5l4.5-2.5z" fill="currentColor"/></svg></button><span>Video della pagina</span></div><div class="rw"><button class="rb red" data-m="stop"><svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 6l12 12M18 6L6 18"/></svg></button><span>Chiudi</span></div></div>
@@ -73,7 +83,7 @@ textarea{flex:1;min-height:120px;background:var(--card);color:var(--tx);border:0
   <input id="vurl" class="url" placeholder="Incolla il link di un video…" autocapitalize="off" autocomplete="off" spellcheck="false">
   <button id="vplay" class="pill">Riproduci veloce</button>
 </div>
-<div class="tabs" id="tabs"><button data-p="p-pad" class="on"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 11V5a1.5 1.5 0 0 1 3 0v5m0 0V4a1.5 1.5 0 0 1 3 0v6m0 0V6a1.5 1.5 0 0 1 3 0v9a6 6 0 0 1-6 6h-1a6 6 0 0 1-5-3l-3-5a1.5 1.5 0 0 1 2.5-1.5L9 14"/></svg><span>Tocca</span></button><button data-p="p-keys" class=""><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 7v0M12 17v0M7 12v0M17 12v0"/></svg><span>Frecce</span></button><button data-p="p-kb" class=""><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="2.5" y="6" width="19" height="12" rx="2.5"/><path d="M6 10h.01M10 10h.01M14 10h.01M18 10h.01M7 14h10"/></svg><span>Scrivi</span></button><button data-p="p-vid" class=""><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="14" rx="3"/><path d="M10 9.5v5l4.5-2.5z" fill="currentColor"/></svg><span>Video</span></button></div>
+<div class="tabs" id="tabs"><button data-p="p-pad" class="on"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 11V5a1.5 1.5 0 0 1 3 0v5m0 0V4a1.5 1.5 0 0 1 3 0v6m0 0V6a1.5 1.5 0 0 1 3 0v9a6 6 0 0 1-6 6h-1a6 6 0 0 1-5-3l-3-5a1.5 1.5 0 0 1 2.5-1.5L9 14"/></svg><span>Tocca</span></button><button data-p="p-keys" class=""><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 7v0M12 17v0M7 12v0M17 12v0"/></svg><span>Frecce</span></button><button data-p="p-vid" class=""><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="14" rx="3"/><path d="M10 9.5v5l4.5-2.5z" fill="currentColor"/></svg><span>Video</span></button></div>
 
 <script>
 (function(){
@@ -137,7 +147,7 @@ textarea{flex:1;min-height:120px;background:var(--card);color:var(--tx);border:0
     e.preventDefault();
     if(e.touches.length===0){
       pad.classList.remove('act');
-      if(moved<10 && Date.now()-t0<350){ send({t:maxT>=2?'rclick':'click'}); vib(10); }
+      if(moved<10 && Date.now()-t0<350){ send({t:maxT>=2?'rclick':'click'}); if(maxT<2) clearKb(); vib(10); }
     }
   },{passive:false});
   pad.addEventListener('touchcancel',function(){pad.classList.remove('act')});
@@ -154,6 +164,7 @@ textarea{flex:1;min-height:120px;background:var(--card);color:var(--tx);border:0
       else if(b.dataset.s) send({t:'seek',s:+b.dataset.s});
       else if(b.dataset.m) send({t:'media',c:b.dataset.m});
       else if(b.dataset.t==='click') send({t:'click'});
+      if(b.hasAttribute('data-clr')) clearKb();
       vib();
     };
     fire();
@@ -161,18 +172,30 @@ textarea{flex:1;min-height:120px;background:var(--card);color:var(--tx);border:0
   });
   ['pointerup','pointercancel','pointerleave','contextmenu'].forEach(function(n){document.addEventListener(n,stopRep)});
 
-  // ---- tastiera: ogni carattere scritto va subito nel campo selezionato sulla TV
-  var kb=document.getElementById('kb');
-  kb.addEventListener('beforeinput',function(e){
-    var t=e.inputType;
-    if(t==='insertText'||t==='insertCompositionText'||t==='insertFromPaste'||t==='insertReplacementText'){
-      if(t==='insertCompositionText')return; // lo mando a fine composizione
-      if(e.data)send({t:'text',s:e.data});
-    }else if(t==='deleteContentBackward'||t==='deleteWordBackward'){send({t:'key',k:'bs'})}
-    else if(t==='insertLineBreak'||t==='insertParagraph'){e.preventDefault();send({t:'key',k:'enter'})}
+  // ---- tastiera: il campo specchia quello della TV (cancello/scrivo solo la differenza)
+  var kb=document.getElementById('kb'), prev='';
+  function clearKb(){kb.value='';prev=''}
+  kb.addEventListener('input',function(){
+    var cur=kb.value, n=Math.min(prev.length,cur.length), cp=0;
+    while(cp<n && prev.charCodeAt(cp)===cur.charCodeAt(cp)) cp++;
+    var del=prev.length-cp, add=cur.slice(cp);
+    if(del||add) send({t:'edit',d:del,s:add});
+    prev=cur;
   });
-  kb.addEventListener('compositionend',function(e){if(e.data)send({t:'text',s:e.data})});
-  kb.addEventListener('input',function(){ if(kb.value.length>60) kb.value=kb.value.slice(-20)}); // non accumulare
+  kb.addEventListener('keydown',function(e){if(e.key==='Enter'){e.preventDefault();send({t:'key',k:'enter'});clearKb()}});
+  document.addEventListener('pointerdown',function(e){
+    var b=e.target.closest('button[data-bs]'); if(!b)return;
+    var fire=function(){ if(kb.value){kb.value=kb.value.slice(0,-1);prev=kb.value} send({t:'edit',d:1,s:''}); vib() };
+    fire(); b.classList.add('dn'); repT=setTimeout(function(){repI=setInterval(fire,70)},380);
+  });
+  // toccare un altro punto della TV = nuovo campo: svuoto il mio
+  
+  // ---- barra laterale "Scorri": un dito su/giu = la pagina scorre
+  var strip=document.getElementById('strip'), sy0=0, acc=0, sraf=0;
+  strip.addEventListener('touchstart',function(e){e.preventDefault();strip.classList.add('act');sy0=e.touches[0].clientY},{passive:false});
+  strip.addEventListener('touchmove',function(e){e.preventDefault();var y=e.touches[0].clientY;acc+=-(y-sy0)*3.5;sy0=y;
+    if(!sraf)sraf=requestAnimationFrame(function(){sraf=0;if(acc){send({t:'scroll',dx:0,dy:Math.round(acc)});acc=0}})},{passive:false});
+  strip.addEventListener('touchend',function(e){e.preventDefault();strip.classList.remove('act')},{passive:false});
 
   // ---- video
   document.getElementById('vplay').onclick=function(){var u=document.getElementById('vurl').value.trim(); if(u){send({t:'play',u:u});vib()}};

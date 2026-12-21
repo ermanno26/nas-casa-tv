@@ -77,6 +77,7 @@ public class MainActivity extends Activity {
     private WebView web;
     private PointerView pointer;
     private LinearLayout bar;
+    private View fab;
     private TextView barUrl;
     private View customView;
     private WebChromeClient.CustomViewCallback customCb;
@@ -120,6 +121,17 @@ public class MainActivity extends Activity {
         bar = buildBar();
         bar.setVisibility(View.GONE);
         root.addView(bar, new FrameLayout.LayoutParams(-1, dp(84), Gravity.TOP));
+
+        fab = new Ico(this, "menu", BLUE, Color.WHITE);
+        fab.setClickable(true);
+        fab.setElevation(dp(8));
+        fab.setOutlineProvider(new android.view.ViewOutlineProvider() {
+            @Override public void getOutline(View v, android.graphics.Outline o) { o.setOval(0, 0, v.getWidth(), v.getHeight()); }
+        });
+        fab.setOnClickListener(v -> showMenu());
+        FrameLayout.LayoutParams flp = new FrameLayout.LayoutParams(dp(54), dp(54), Gravity.TOP | Gravity.END);
+        flp.setMargins(0, dp(16), dp(20), 0);
+        root.addView(fab, flp);
 
         pointer = new PointerView(this);
         root.addView(pointer, new FrameLayout.LayoutParams(-1, -1));
@@ -324,6 +336,7 @@ public class MainActivity extends Activity {
                     return;
                 }
                 customView = view;
+                fab.setVisibility(View.GONE);
                 customCb = cb;
                 root.addView(view, root.indexOfChild(pointer), new FrameLayout.LayoutParams(-1, -1));
                 view.requestFocus();
@@ -340,6 +353,7 @@ public class MainActivity extends Activity {
         if (customView == null) return;
         root.removeView(customView);
         customView = null;
+        if (!barShown()) fab.setVisibility(View.VISIBLE);
         if (customCb != null) customCb.onCustomViewHidden();
         customCb = null;
         web.requestFocus();
@@ -482,6 +496,36 @@ public class MainActivity extends Activity {
         showPointer();
     }
 
+    /** Con il telefono collegato la tastiera a schermo della TV non serve: la nascondo. */
+    private void hideImeIfRemote() {
+        if (server == null || server.clientCount() == 0) return;
+        Runnable r = () -> {
+            android.view.inputmethod.InputMethodManager imm =
+                    (android.view.inputmethod.InputMethodManager) getSystemService(Context.INPUT_METHOD_SERVICE);
+            if (imm != null) imm.hideSoftInputFromWindow(web.getWindowToken(), 0);
+        };
+        ui.postDelayed(r, 250);
+        ui.postDelayed(r, 800);
+    }
+
+    /** Dito del telefono: muove il puntatore; se spinge oltre il bordo, la pagina scorre. */
+    private void remoteMove(float dx, float dy) {
+        float ox = pointer.px, oy = pointer.py;
+        movePointer(dx, dy);
+        if (isStart(web.getUrl())) return;
+        float lx = dx - (pointer.px - ox), ly = dy - (pointer.py - oy);   // quanto non si e' potuto muovere
+        float edge = dp(36), h = root.getHeight();
+        if (Math.abs(ly) > 0.5f) {
+            if (ly < 0 && pointer.py <= 1f && !barShown()) showBar();
+            scrollBy(0, ly * 2.5f);
+        } else if (dy > 0 && pointer.py >= h - edge) {
+            scrollBy(0, dy * 2f);
+        } else if (dy < 0 && pointer.py <= edge && !barShown()) {
+            scrollBy(0, dy * 2f);
+        }
+        if (Math.abs(lx) > 0.5f) scrollBy(lx * 2.5f, 0);
+    }
+
     /** Scorre la pagina (o il riquadro sotto il puntatore). dy > 0 = verso il basso. */
     private void scrollBy(float dxPx, float dyPx) {
         String js = Js.scroll(pointer.px, pointer.py, dxPx, dyPx, Math.max(1, web.getWidth()));
@@ -519,6 +563,7 @@ public class MainActivity extends Activity {
 
     private void showBar() {
         bar.setVisibility(View.VISIBLE);
+        fab.setVisibility(View.GONE);
         ui.removeCallbacks(hideBar);
         ui.postDelayed(hideBar, 3000);
     }
@@ -529,6 +574,7 @@ public class MainActivity extends Activity {
             return;
         }
         bar.setVisibility(View.GONE);
+        fab.setVisibility(customView == null ? View.VISIBLE : View.GONE);
     }
 
     // ------------------------------------------------------------------ tasti del telecomando
@@ -895,14 +941,18 @@ public class MainActivity extends Activity {
             switch (t) {
                 case "move":
                     if (!pointerMode) { pointerMode = true; pointer.setVisibility(View.VISIBLE); }
-                    movePointer((float) m.optDouble("dx") * scale, (float) m.optDouble("dy") * scale);
+                    remoteMove((float) m.optDouble("dx") * scale, (float) m.optDouble("dy") * scale);
                     break;
-                case "click": click(); break;
+                case "click": click(); hideImeIfRemote(); break;
                 case "rclick": onBackPressed(); break;
                 case "scroll":
                     scrollBy((float) m.optDouble("dx") * scale, (float) m.optDouble("dy") * scale);
                     break;
                 case "text": insertText(m.optString("s")); break;
+                case "edit":
+                    web.evaluateJavascript(Js.edit(Math.max(0, Math.min(500, m.optInt("d"))), m.optString("s")), null);
+                    hideImeIfRemote();
+                    break;
                 case "go": openUrl(m.optString("u")); break;
                 case "nav": remoteNav(m.optString("a")); break;
                 case "zoom": changeZoom(m.optInt("d")); break;
@@ -956,13 +1006,13 @@ public class MainActivity extends Activity {
             case "down": if (pointerMode) pointerKey(KeyEvent.KEYCODE_DPAD_DOWN, 0); else webKey(KeyEvent.KEYCODE_DPAD_DOWN); break;
             case "left": if (pointerMode) pointerKey(KeyEvent.KEYCODE_DPAD_LEFT, 0); else webKey(KeyEvent.KEYCODE_DPAD_LEFT); break;
             case "right": if (pointerMode) pointerKey(KeyEvent.KEYCODE_DPAD_RIGHT, 0); else webKey(KeyEvent.KEYCODE_DPAD_RIGHT); break;
-            case "ok": if (pointerMode) click(); else webKey(KeyEvent.KEYCODE_DPAD_CENTER); break;
+            case "ok": if (pointerMode) { click(); hideImeIfRemote(); } else webKey(KeyEvent.KEYCODE_DPAD_CENTER); break;
             case "back": onBackPressed(); break;
             case "home": loadStart(); break;
             case "menu": showMenu(); break;
             case "pgup": scrollBy(0, -web.getHeight() * 0.8f); break;
             case "pgdn": scrollBy(0, web.getHeight() * 0.8f); break;
-            case "bs": webKey(KeyEvent.KEYCODE_DEL); break;
+            case "bs": web.evaluateJavascript(Js.edit(1, ""), null); break;
             case "enter": webKey(KeyEvent.KEYCODE_ENTER); break;
             case "tab": webKey(KeyEvent.KEYCODE_TAB); break;
             default: break;

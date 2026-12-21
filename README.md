@@ -151,3 +151,8 @@ Installazione: `py browser_install.py 192.168.1.30 browser-apk.zip`.
 Tema chiaro, icone tonde con etichetta: barra in alto (Indietro, Home, Ricarica, Telefono, Altro), menu "Cosa vuoi fare?" a cerchi,
 schermata QR a 3 passi, pagina iniziale con scorciatoie tonde, telecomando telefono con 4 schede (Tocca, Frecce, Scrivi, Video).
 Le icone sono disegnate dal codice (Ico.java): nessuna immagine, peso minimo. Installazione identica alla v1.
+
+### Browser TV v3
+Tasto Menu rotondo fisso in alto a destra sulla TV; telecomando: tastiera e trackpad nella stessa schermata (campo "Scrivi" che specchia
+il campo della TV e si svuota quando tocchi un altro punto), barra "Scorri", il puntatore spinto contro il bordo fa scorrere la pagina;
+con il telefono collegato la tastiera a schermo della TV viene nascosta.

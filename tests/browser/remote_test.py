@@ -42,7 +42,7 @@ async def main():
         print("\n".join(msgs()))
         # pulsanti
         await pg.click("button[data-p=p-keys]"); await pg.click("button[data-k=up]"); await pg.click("button[data-k=ok]")
-        await pg.click("button[data-p=p-kb]"); await pg.fill("#kb", ""); await pg.type("#kb", "ciao"); await pg.keyboard.press("Backspace"); await pg.keyboard.press("Enter")
+        await pg.fill("#kb", ""); await pg.type("#kb", "ciao"); await pg.keyboard.press("Backspace"); await pg.keyboard.press("Enter")
         await pg.click("button[data-p=p-vid]"); await pg.click("button[data-s='10']"); await pg.fill("#vurl", "http://x/y.mp4"); await pg.click("#vplay")
         await pg.fill("#url", "gatti simpatici"); await pg.click("#go")
         await pg.wait_for_timeout(300)
