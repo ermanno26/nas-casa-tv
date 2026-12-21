@@ -17,18 +17,25 @@ final class Js {
                 + quote(text) + ")";
     }
 
-    /** Cancella `del` caratteri prima del cursore e poi scrive `text` (specchia il campo del telefono). */
+    /** Cancella `del` caratteri prima del cursore e poi scrive `text`. Restituisce true se ha trovato un campo di testo. */
     static String edit(int del, String text) {
         return "(function(d,t){var e=document.activeElement;"
-                + "while(e&&e.shadowRoot&&e.shadowRoot.activeElement)e=e.shadowRoot.activeElement;if(!e)return;"
-                + "if(e.isContentEditable){for(var i=0;i<d;i++)document.execCommand('delete');if(t)document.execCommand('insertText',false,t);return}"
-                + "if(e.tagName!=='INPUT'&&e.tagName!=='TEXTAREA')return;"
+                + "while(e&&e.shadowRoot&&e.shadowRoot.activeElement)e=e.shadowRoot.activeElement;if(!e)return false;"
+                + "if(e.isContentEditable){for(var i=0;i<d;i++)document.execCommand('delete');if(t)document.execCommand('insertText',false,t);return true}"
+                + "if(e.tagName!=='INPUT'&&e.tagName!=='TEXTAREA')return false;"
                 + "var v=e.value,n=e.selectionEnd==null?v.length:e.selectionEnd,s=e.selectionStart==null?n:e.selectionStart;"
                 + "var a=(s!==n)?s:Math.max(0,s-d);"
                 + "var set=Object.getOwnPropertyDescriptor(Object.getPrototypeOf(e),'value').set;"
                 + "set.call(e,v.slice(0,a)+t+v.slice(n));try{e.selectionStart=e.selectionEnd=a+t.length}catch(x){}"
-                + "e.dispatchEvent(new InputEvent('input',{bubbles:true,data:t||null,inputType:t?'insertText':'deleteContentBackward'}))})("
-                + del + "," + quote(text) + ")";
+                + "e.dispatchEvent(new InputEvent('input',{bubbles:true,data:t||null,inputType:t?'insertText':'deleteContentBackward'}));return true"
+                + "})(" + del + "," + quote(text) + ")";
+    }
+
+    /** Larghezza "virtuale" della pagina: piu' e' piccola, piu' tutto appare grande (come lo zoom del browser, ma senza rompere vh). */
+    static String viewport(int width) {
+        return "(function(w){var m=document.querySelector('meta[name=viewport]');"
+                + "if(!m){m=document.createElement('meta');m.name='viewport';(document.head||document.documentElement).appendChild(m)}"
+                + "var c='width='+w+',user-scalable=no';if(m.content!==c)m.content=c})(" + width + ")";
     }
 
     /** Scorre il riquadro sotto il puntatore (o la pagina). x,y in pixel della vista, W = larghezza della vista. */

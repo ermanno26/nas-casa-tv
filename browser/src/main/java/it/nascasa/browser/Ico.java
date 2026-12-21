@@ -115,7 +115,16 @@ public class Ico extends View {
                 r.set(4, 5, 20, 21);
                 c.drawArc(r, 232, -284, false, line);
                 break;
-            case "phone2": break;
+            case "note":
+                poly(c, false, 9, 17, 9, 5, 19, 3, 19, 15);
+                c.drawCircle(7, 17, 2.4f, fill);
+                c.drawCircle(17, 15, 2.4f, fill);
+                break;
+            case "play":
+                p.reset();
+                p.moveTo(8, 5); p.lineTo(19, 12); p.lineTo(8, 19); p.close();
+                c.drawPath(p, fill);
+                break;
             default: c.drawCircle(12, 12, 3, fill);
         }
     }

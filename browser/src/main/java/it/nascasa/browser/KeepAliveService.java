@@ -1,4 +1,4 @@
-package it.nascasa.music;
+package it.nascasa.browser;
 
 import android.app.Notification;
 import android.app.NotificationChannel;
@@ -27,7 +27,7 @@ public class KeepAliveService extends Service {
         } else {
             b = new Notification.Builder(this);
         }
-        PendingIntent pi = PendingIntent.getActivity(this, 0, new Intent(this, MainActivity.class),
+        PendingIntent pi = PendingIntent.getActivity(this, 0, new Intent(this, MusicActivity.class),
                 PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT);
         b.setSmallIcon(R.drawable.ic_launcher).setContentTitle("Musica TV").setContentText("In riproduzione")
                 .setContentIntent(pi).setOngoing(true);

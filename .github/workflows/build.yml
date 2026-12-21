@@ -43,12 +43,6 @@ jobs:
 
       - uses: actions/upload-artifact@v4
         with:
-          name: music-apk
-          path: music/build/outputs/apk/debug/music-debug.apk
-          if-no-files-found: error
-
-      - uses: actions/upload-artifact@v4
-        with:
           name: browser-apk
           path: browser/build/outputs/apk/debug/browser-debug.apk
           if-no-files-found: error

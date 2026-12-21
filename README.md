@@ -156,3 +156,10 @@ Le icone sono disegnate dal codice (Ico.java): nessuna immagine, peso minimo. In
 Tasto Menu rotondo fisso in alto a destra sulla TV; telecomando: tastiera e trackpad nella stessa schermata (campo "Scrivi" che specchia
 il campo della TV e si svuota quando tocchi un altro punto), barra "Scorri", il puntatore spinto contro il bordo fa scorrere la pagina;
 con il telefono collegato la tastiera a schermo della TV viene nascosta.
+
+### Browser TV v4 + Musica TV (nella stessa app)
+- Installando `browser-apk` compaiono DUE icone sulla TV: "Browser TV" e "Musica TV" (Apple Music, processo e cookie separati).
+- Menu e QR sono ora viste sotto il puntatore (si chiudono da sole quando il telefono si collega).
+- Musica TV: pagina di Apple Music a larghezza virtuale 1280 (non piu' zoom CSS: il player resta visibile), sfocature "vetro" spente,
+  puntatore + telecomando da telefono (login e ricerca scritti dal telefono), tasti multimediali, musica in sottofondo.
+- Il vecchio modulo `music` e' stato rimosso (music_install.py non serve piu').

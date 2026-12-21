@@ -12,6 +12,7 @@ import android.graphics.Bitmap;
 import android.graphics.Color;
 import android.graphics.Typeface;
 import android.net.Uri;
+import android.os.Build;
 import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
@@ -28,6 +29,7 @@ import android.view.inputmethod.EditorInfo;
 import android.webkit.CookieManager;
 import android.webkit.DownloadListener;
 import android.webkit.JavascriptInterface;
+import android.webkit.PermissionRequest;
 import android.webkit.WebChromeClient;
 import android.webkit.WebResourceRequest;
 import android.webkit.WebResourceResponse;
@@ -68,6 +70,10 @@ public class MainActivity extends Activity {
             + "(KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36";
     private static final String UA_PHONE = "Mozilla/5.0 (Linux; Android 14; Pixel 8) AppleWebKit/537.36 "
             + "(KHTML, like Gecko) Chrome/131.0.0.0 Mobile Safari/537.36";
+    private static final String MUSIC_HOME = "https://music.apple.com/it/home";
+    private static final String MUSIC_SEARCH = "https://music.apple.com/it/search";
+    private static final String MUSIC_LIB = "https://music.apple.com/it/library";
+    private static final int[] VWS = {1920, 1600, 1440, 1280, 1120, 1000, 900};
     private static final int[] ZOOMS = {90, 100, 115, 130, 150, 175, 200};
     private static final Pattern VIDEO = Pattern.compile(
             "(?i)\\.(mp4|m4v|mkv|webm|m3u8|mpd|mov|avi|ts)$");
@@ -78,6 +84,10 @@ public class MainActivity extends Activity {
     private PointerView pointer;
     private LinearLayout bar;
     private View fab;
+    private WebView popup;
+    private FrameLayout popupHolder;
+    private volatile boolean playing;
+    private FrameLayout overlay;
     private TextView barUrl;
     private View customView;
     private WebChromeClient.CustomViewCallback customCb;
@@ -90,7 +100,8 @@ public class MainActivity extends Activity {
     private long lastHover;
     private final Runnable hideBar = this::maybeHideBar;
     private final Runnable hidePointer = () -> {
-        if (pointerMode) pointer.setVisibility(View.INVISIBLE);
+        if (pointerMode && overlay == null) pointer.setVisibility(View.INVISIBLE);
+        updateFab();
     };
     private final Runnable stateTick = new Runnable() {
         @Override public void run() {
@@ -98,6 +109,11 @@ public class MainActivity extends Activity {
             ui.postDelayed(this, 2500);
         }
     };
+
+    /** Musica TV e' la stessa app con un'altra "porta d'ingresso" (vedi MusicActivity). */
+    protected boolean music() {
+        return false;
+    }
 
     // ------------------------------------------------------------------ avvio
 
@@ -108,7 +124,7 @@ public class MainActivity extends Activity {
         getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
         density = getResources().getDisplayMetrics().density;
         ads = new Adblock(this);
-        ads.enabled = prefs().getBoolean("adblock", true);
+        ads.enabled = !music() && prefs().getBoolean("adblock", true);
         pointerMode = prefs().getBoolean("pointer", true);
 
         root = new FrameLayout(this);
@@ -118,19 +134,21 @@ public class MainActivity extends Activity {
         setupWeb();
         root.addView(web, new FrameLayout.LayoutParams(-1, -1));
 
+        popupHolder = new FrameLayout(this);
+        popupHolder.setBackgroundColor(0xCC000000);
+        popupHolder.setVisibility(View.GONE);
+        root.addView(popupHolder, new FrameLayout.LayoutParams(-1, -1));
+
         bar = buildBar();
         bar.setVisibility(View.GONE);
         root.addView(bar, new FrameLayout.LayoutParams(-1, dp(84), Gravity.TOP));
 
         fab = new Ico(this, "menu", BLUE, Color.WHITE);
         fab.setClickable(true);
-        fab.setElevation(dp(8));
-        fab.setOutlineProvider(new android.view.ViewOutlineProvider() {
-            @Override public void getOutline(View v, android.graphics.Outline o) { o.setOval(0, 0, v.getWidth(), v.getHeight()); }
-        });
+        fab.setAlpha(0.8f);
         fab.setOnClickListener(v -> showMenu());
-        FrameLayout.LayoutParams flp = new FrameLayout.LayoutParams(dp(54), dp(54), Gravity.TOP | Gravity.END);
-        flp.setMargins(0, dp(16), dp(20), 0);
+        FrameLayout.LayoutParams flp = new FrameLayout.LayoutParams(dp(42), dp(42), Gravity.TOP | Gravity.START);
+        flp.setMargins(dp(14), dp(14), 0, 0);
         root.addView(fab, flp);
 
         pointer = new PointerView(this);
@@ -151,7 +169,7 @@ public class MainActivity extends Activity {
     }
 
     private SharedPreferences prefs() {
-        return getSharedPreferences("browsertv", Context.MODE_PRIVATE);
+        return getSharedPreferences(music() ? "musicatv" : "browsertv", Context.MODE_PRIVATE);
     }
 
     /** Tasto tondo con etichetta sotto. */
@@ -160,7 +178,12 @@ public class MainActivity extends Activity {
         t.setOrientation(LinearLayout.VERTICAL);
         t.setGravity(Gravity.CENTER_HORIZONTAL);
         t.setFocusable(true);
+        t.setFocusableInTouchMode(true);
         t.setClickable(true);
+        t.setOnHoverListener((v, ev) -> {
+            if (!v.isFocused()) v.requestFocus();
+            return false;
+        });
         t.setPadding(dp(4), dp(6), dp(4), dp(6));
         Ico ic = new Ico(this, icon, bg, fg);
         t.addView(ic, new LinearLayout.LayoutParams(dp(circleDp), dp(circleDp)));
@@ -194,7 +217,6 @@ public class MainActivity extends Activity {
         b.setGravity(Gravity.CENTER_VERTICAL);
         b.setBackgroundColor(0xFAFFFFFF);
         b.setPadding(dp(16), 0, dp(16), 0);
-        b.setElevation(dp(6));
         b.addView(tile("back", "Indietro", GREY, BLUE, 40, 12, 80, v -> { if (web.canGoBack()) web.goBack(); else loadStart(); }));
         b.addView(tile("home", "Home", GREY, BLUE, 40, 12, 72, v -> loadStart()));
         b.addView(tile("reload", "Ricarica", GREY, BLUE, 40, 12, 80, v -> web.reload()));
@@ -227,23 +249,27 @@ public class MainActivity extends Activity {
         s.setDomStorageEnabled(true);
         s.setDatabaseEnabled(true);
         s.setMediaPlaybackRequiresUserGesture(false);
-        s.setJavaScriptCanOpenWindowsAutomatically(false);
+        s.setJavaScriptCanOpenWindowsAutomatically(music());
         s.setSupportMultipleWindows(true);
         s.setUseWideViewPort(true);
-        s.setLoadWithOverviewMode(true);
+        s.setLoadWithOverviewMode(!music());
         s.setBuiltInZoomControls(false);
         s.setAllowFileAccess(true);
-        s.setUserAgentString(prefs().getBoolean("phoneua", false) ? UA_PHONE : UA_PC);
-        s.setTextZoom(prefs().getInt("zoom", 130));
+        s.setUserAgentString(!music() && prefs().getBoolean("phoneua", false) ? UA_PHONE : UA_PC);
+        s.setTextZoom(music() ? 100 : prefs().getInt("zoom", 130));
         CookieManager cm = CookieManager.getInstance();
         cm.setAcceptCookie(true);
-        cm.setAcceptThirdPartyCookies(web, false); // niente cookie di terze parti: meno tracciamento
+        cm.setAcceptThirdPartyCookies(web, music()); // il login Apple ne ha bisogno; nel browser restano spenti
         web.setBackgroundColor(Color.BLACK);
         web.setOverScrollMode(View.OVER_SCROLL_NEVER);
         web.setVerticalScrollBarEnabled(false);
         web.setHorizontalScrollBarEnabled(false);
         web.setFocusable(true);
         web.setFocusableInTouchMode(true);
+        if (Build.VERSION.SDK_INT >= 26 && music()) web.setRendererPriorityPolicy(WebView.RENDERER_PRIORITY_IMPORTANT, false);
+        web.addJavascriptInterface(new Object() {
+            @JavascriptInterface public void playing(boolean p) { playing = p; }
+        }, "TVBridge");
         web.addJavascriptInterface(new Object() {
             @JavascriptInterface public String links() { return linksJson(); }
             @JavascriptInterface public int engine() { return prefs().getInt("engine", 0); }
@@ -266,7 +292,7 @@ public class MainActivity extends Activity {
             @Override
             public WebResourceResponse shouldInterceptRequest(WebView v, WebResourceRequest r) {
                 Uri u = r.getUrl();
-                if (ads.isBlocked(u.getHost())) {
+                if (!music() && ads.isBlocked(u.getHost())) {
                     ads.blocked++;
                     return new WebResourceResponse("text/plain", "utf-8", new ByteArrayInputStream(new byte[0]));
                 }
@@ -277,6 +303,10 @@ public class MainActivity extends Activity {
             public boolean shouldOverrideUrlLoading(WebView v, WebResourceRequest r) {
                 String u = r.getUrl().toString();
                 String sch = r.getUrl().getScheme();
+                if (music()) {
+                    return !("http".equals(sch) || "https".equals(sch) || "about".equals(sch)
+                            || "blob".equals(sch) || "data".equals(sch));
+                }
                 if (!"http".equals(sch) && !"https".equals(sch) && !"file".equals(sch) && !"about".equals(sch)) {
                     return true; // niente app esterne / intent
                 }
@@ -289,6 +319,8 @@ public class MainActivity extends Activity {
 
             @Override
             public void onPageStarted(WebView v, String url, Bitmap icon) {
+                ui.post(MainActivity.this::updateFab);
+                if (music()) v.evaluateJavascript(Js.viewport(vw()), null);
                 barUrl.setText(isStart(url) ? "Cerca o scrivi un indirizzo" : url);
             }
 
@@ -306,7 +338,24 @@ public class MainActivity extends Activity {
 
         web.setWebChromeClient(new WebChromeClient() {
             @Override
+            public void onPermissionRequest(final PermissionRequest req) {
+                // Riproduzione protetta (DRM Widevine) di Apple Music: la concedo solo in modalita' Musica
+                runOnUiThread(() -> {
+                    java.util.ArrayList<String> ok = new java.util.ArrayList<>();
+                    if (music())
+                        for (String r : req.getResources())
+                            if (PermissionRequest.RESOURCE_PROTECTED_MEDIA_ID.equals(r)) ok.add(r);
+                    if (ok.isEmpty()) req.deny();
+                    else req.grant(ok.toArray(new String[0]));
+                });
+            }
+
+            @Override
             public boolean onCreateWindow(WebView v, boolean isDialog, boolean userGesture, Message resultMsg) {
+                if (music()) {
+                    openPopup(resultMsg);
+                    return true;
+                }
                 if (!userGesture) {   // popup pubblicitari: bloccati
                     ads.blocked++;
                     return false;
@@ -336,7 +385,7 @@ public class MainActivity extends Activity {
                     return;
                 }
                 customView = view;
-                fab.setVisibility(View.GONE);
+                updateFab();
                 customCb = cb;
                 root.addView(view, root.indexOfChild(pointer), new FrameLayout.LayoutParams(-1, -1));
                 view.requestFocus();
@@ -349,17 +398,76 @@ public class MainActivity extends Activity {
         });
     }
 
+    private WebView activeWeb() {
+        return popup != null ? popup : web;
+    }
+
+    /** Finestra di accesso Apple (o simili): sta sopra la pagina, sotto il puntatore, cosi' si usa anche dal telefono. */
+    @SuppressLint("SetJavaScriptEnabled")
+    private void openPopup(Message resultMsg) {
+        closePopup();
+        popup = new WebView(this);
+        WebSettings ps = popup.getSettings();
+        ps.setJavaScriptEnabled(true);
+        ps.setDomStorageEnabled(true);
+        ps.setUseWideViewPort(true);
+        ps.setLoadWithOverviewMode(false);
+        ps.setUserAgentString(UA_PC);
+        ps.setJavaScriptCanOpenWindowsAutomatically(true);
+        ps.setSupportMultipleWindows(false);
+        CookieManager.getInstance().setAcceptThirdPartyCookies(popup, true);
+        popup.setBackgroundColor(Color.WHITE);
+        popup.setFocusable(true);
+        popup.setFocusableInTouchMode(true);
+        popup.setWebViewClient(new WebViewClient() {
+            @Override public void onPageStarted(WebView v, String url, Bitmap icon) { v.evaluateJavascript(Js.viewport(900), null); }
+            @Override public void onPageFinished(WebView v, String url) { v.evaluateJavascript(Js.viewport(900), null); }
+        });
+        popup.setWebChromeClient(new WebChromeClient() {
+            @Override public void onCloseWindow(WebView window) { ui.post(MainActivity.this::closePopup); }
+        });
+        FrameLayout.LayoutParams lp = new FrameLayout.LayoutParams(-1, -1);
+        lp.setMargins(dp(180), dp(30), dp(180), dp(30));
+        popupHolder.addView(popup, lp);
+        popupHolder.setVisibility(View.VISIBLE);
+        popup.requestFocus();
+        ((WebView.WebViewTransport) resultMsg.obj).setWebView(popup);
+        resultMsg.sendToTarget();
+        updateFab();
+    }
+
+    private void closePopup() {
+        if (popup == null) return;
+        popupHolder.removeView(popup);
+        popupHolder.setVisibility(View.GONE);
+        popup.destroy();
+        popup = null;
+        web.requestFocus();
+        updateFab();
+    }
+
     private void hideCustom() {
         if (customView == null) return;
         root.removeView(customView);
         customView = null;
-        if (!barShown()) fab.setVisibility(View.VISIBLE);
+        updateFab();
         if (customCb != null) customCb.onCustomViewHidden();
         customCb = null;
         web.requestFocus();
     }
 
+    private int vw() {
+        return prefs().getInt("vw", 1280);
+    }
+
     private void afterPage(WebView v, String url) {
+        if (music()) {
+            v.evaluateJavascript(Js.viewport(v == web ? vw() : 900), null);
+            v.evaluateJavascript(readAssetText("music.js"), null);
+            if (!pointerMode && v == web) v.evaluateJavascript(readAssetText("tvnav.js"), null);
+            updateFab();
+            return;
+        }
         if (!isStart(url)) {
             v.evaluateJavascript(ads.injectJs(), null);
         }
@@ -367,10 +475,11 @@ public class MainActivity extends Activity {
             v.evaluateJavascript(readAssetText("tvnav.js"), null);
         }
         if (url != null && !isStart(url)) barUrl.setText(url);
+        updateFab();
     }
 
-    private static boolean isStart(String url) {
-        return url != null && url.startsWith(START);
+    private boolean isStart(String url) {
+        return !music() && url != null && url.startsWith(START);
     }
 
     private static boolean isVideoUrl(String url) {
@@ -385,7 +494,7 @@ public class MainActivity extends Activity {
     // ------------------------------------------------------------------ indirizzi e ricerca
 
     private void loadStart() {
-        web.loadUrl(START);
+        web.loadUrl(music() ? MUSIC_HOME : START);
     }
 
     private String resolve(String in) {
@@ -399,6 +508,10 @@ public class MainActivity extends Activity {
     }
 
     private void askAddress() {
+        if (server != null && server.clientCount() > 0) {
+            toast("Scrivi la ricerca sul telefono, nella barra in alto, poi premi la freccia blu");
+            return;
+        }
         final EditText et = new EditText(this);
         et.setSingleLine(true);
         et.setTextSize(22);
@@ -458,6 +571,7 @@ public class MainActivity extends Activity {
     private void showPointer() {
         if (!pointerMode) return;
         pointer.setVisibility(View.VISIBLE);
+        updateFab();
         ui.removeCallbacks(hidePointer);
         ui.postDelayed(hidePointer, 7000);
     }
@@ -502,7 +616,7 @@ public class MainActivity extends Activity {
         Runnable r = () -> {
             android.view.inputmethod.InputMethodManager imm =
                     (android.view.inputmethod.InputMethodManager) getSystemService(Context.INPUT_METHOD_SERVICE);
-            if (imm != null) imm.hideSoftInputFromWindow(web.getWindowToken(), 0);
+            if (imm != null) imm.hideSoftInputFromWindow(activeWeb().getWindowToken(), 0);
         };
         ui.postDelayed(r, 250);
         ui.postDelayed(r, 800);
@@ -528,8 +642,10 @@ public class MainActivity extends Activity {
 
     /** Scorre la pagina (o il riquadro sotto il puntatore). dy > 0 = verso il basso. */
     private void scrollBy(float dxPx, float dyPx) {
-        String js = Js.scroll(pointer.px, pointer.py, dxPx, dyPx, Math.max(1, web.getWidth()));
-        web.evaluateJavascript(js, null);
+        WebView w = activeWeb();
+        float ox = w == popup ? w.getLeft() : 0, oy = w == popup ? w.getTop() : 0;
+        String js = Js.scroll(pointer.px - ox, pointer.py - oy, dxPx, dyPx, Math.max(1, w.getWidth()));
+        w.evaluateJavascript(js, null);
     }
 
     private void pointerKey(int key, int repeat) {
@@ -563,7 +679,7 @@ public class MainActivity extends Activity {
 
     private void showBar() {
         bar.setVisibility(View.VISIBLE);
-        fab.setVisibility(View.GONE);
+        updateFab();
         ui.removeCallbacks(hideBar);
         ui.postDelayed(hideBar, 3000);
     }
@@ -574,7 +690,7 @@ public class MainActivity extends Activity {
             return;
         }
         bar.setVisibility(View.GONE);
-        fab.setVisibility(customView == null ? View.VISIBLE : View.GONE);
+        updateFab();
     }
 
     // ------------------------------------------------------------------ tasti del telecomando
@@ -603,6 +719,14 @@ public class MainActivity extends Activity {
             case KeyEvent.KEYCODE_MEDIA_PAUSE:
                 if (down) pageMedia("toggle");
                 return true;
+            case KeyEvent.KEYCODE_MEDIA_NEXT:
+            case KeyEvent.KEYCODE_MEDIA_FAST_FORWARD:
+                if (down && music()) pageMedia("next");
+                return music();
+            case KeyEvent.KEYCODE_MEDIA_PREVIOUS:
+            case KeyEvent.KEYCODE_MEDIA_REWIND:
+                if (down && music()) pageMedia("prev");
+                return music();
             default:
                 break;
         }
@@ -628,8 +752,11 @@ public class MainActivity extends Activity {
 
     @Override
     public void onBackPressed() {
-        if (customView != null) hideCustom();
+        if (overlay != null) hideOverlay();
+        else if (popup != null) { if (popup.canGoBack()) popup.goBack(); else closePopup(); }
+        else if (customView != null) hideCustom();
         else if (web.canGoBack()) web.goBack();
+        else if (music()) showMenu();
         else if (!isStart(web.getUrl())) loadStart();
         else showMenu();
     }
@@ -642,12 +769,39 @@ public class MainActivity extends Activity {
     }
 
     private void pageMedia(String cmd) {
+        if (music()) {
+            web.evaluateJavascript("window.__tvMedia&&window.__tvMedia('" + cmd + "')", null);
+            return;
+        }
         web.evaluateJavascript("(function(c){var v=document.querySelector('video,audio');if(!v)return;"
                 + "if(c==='toggle'){if(v.paused)v.play();else v.pause()}})('" + cmd + "')", null);
     }
 
     private void insertText(String t) {
-        web.evaluateJavascript(Js.insertText(t), null);
+        typeText(0, t);
+    }
+
+    /**
+     * Scrive nel campo selezionato. Prima provo da dentro la pagina; se il campo e' in un riquadro di un altro sito
+     * (il login Apple lo e') mando dei veri tasti alla vista, come una tastiera collegata.
+     */
+    private void typeText(final int del, final String text) {
+        final WebView w = activeWeb();
+        w.evaluateJavascript(Js.edit(del, text), value -> {
+            if ("true".equals(value)) return;
+            w.requestFocus();
+            for (int i = 0; i < del; i++) webKeyTo(w, KeyEvent.KEYCODE_DEL);
+            if (text.isEmpty()) return;
+            android.view.KeyCharacterMap map = android.view.KeyCharacterMap.load(android.view.KeyCharacterMap.VIRTUAL_KEYBOARD);
+            KeyEvent[] evs = map.getEvents(text.toCharArray());
+            if (evs != null) for (KeyEvent ev : evs) w.dispatchKeyEvent(ev);
+        });
+    }
+
+    private void webKeyTo(WebView w, int code) {
+        long t = SystemClock.uptimeMillis();
+        w.dispatchKeyEvent(new KeyEvent(t, t, KeyEvent.ACTION_DOWN, code, 0));
+        w.dispatchKeyEvent(new KeyEvent(t, t, KeyEvent.ACTION_UP, code, 0));
     }
 
     // ------------------------------------------------------------------ video
@@ -674,16 +828,47 @@ public class MainActivity extends Activity {
 
     // ------------------------------------------------------------------ menu
 
-    private Dialog cardDialog(View content) {
-        final Dialog d = new Dialog(this);
-        d.requestWindowFeature(Window.FEATURE_NO_TITLE);
-        android.graphics.drawable.GradientDrawable card = new android.graphics.drawable.GradientDrawable();
-        card.setColor(Color.WHITE);
-        card.setCornerRadius(dp(28));
-        content.setBackground(card);
-        d.setContentView(content);
-        d.getWindow().setBackgroundDrawable(new android.graphics.drawable.ColorDrawable(Color.TRANSPARENT));
-        return d;
+    /** Il tasto menu si vede solo quando serve (puntatore attivo o pagina iniziale) e mai sopra video/menu. */
+    private void updateFab() {
+        if (fab == null || web == null || pointer == null) return;
+        boolean show = overlay == null && customView == null && !barShown()
+                && (!pointerMode || isStart(web.getUrl()) || pointer.getVisibility() == View.VISIBLE);
+        fab.setVisibility(show ? View.VISIBLE : View.GONE);
+    }
+
+    /** Menu e schermate "a scheda" non sono finestre separate: sono viste sotto il puntatore, quindi si clicca anche col telefono. */
+    private void showOverlay(View card, final View first) {
+        hideOverlay();
+        android.graphics.drawable.GradientDrawable bgc = new android.graphics.drawable.GradientDrawable();
+        bgc.setColor(Color.WHITE);
+        bgc.setCornerRadius(dp(28));
+        card.setBackground(bgc);
+        card.setClickable(true);
+        overlay = new FrameLayout(this);
+        overlay.setBackgroundColor(0x88000000);
+        overlay.setClickable(true);
+        overlay.setOnClickListener(v -> hideOverlay());
+        overlay.addView(card, new FrameLayout.LayoutParams(-2, -2, Gravity.CENTER));
+        root.addView(overlay, root.indexOfChild(pointer));
+        updateFab();
+        if (pointerMode) pointer.setVisibility(View.VISIBLE);
+        showPointer();
+        if (first != null) {
+            first.requestFocus();
+            first.post(() -> {
+                int[] loc = new int[2];
+                first.getLocationOnScreen(loc);
+                if (pointerMode) pointer.moveTo(loc[0] + first.getWidth() / 2f, loc[1] + first.getHeight() / 2f);
+            });
+        }
+    }
+
+    private void hideOverlay() {
+        if (overlay == null) return;
+        root.removeView(overlay);
+        overlay = null;
+        web.requestFocus();
+        updateFab();
     }
 
     private TextView title(String t) {
@@ -698,11 +883,12 @@ public class MainActivity extends Activity {
     }
 
     private void showMenu() {
+        if (overlay != null) { hideOverlay(); return; }
+        if (music()) { showMusicMenu(); return; }
         LinearLayout box = new LinearLayout(this);
         box.setOrientation(LinearLayout.VERTICAL);
         box.setPadding(dp(24), dp(22), dp(24), dp(18));
         box.addView(title("Cosa vuoi fare?"));
-        final Dialog[] dlg = new Dialog[1];
         android.widget.GridLayout g = new android.widget.GridLayout(this);
         g.setColumnCount(5);
         final String ad = ads.enabled ? "Pubblicità: bloccata" : "Pubblicità: sì";
@@ -727,41 +913,91 @@ public class MainActivity extends Activity {
         for (Object[] o : it) {
             final Runnable act = (Runnable) o[3];
             LinearLayout t = tile((String) o[0], (String) o[1], (Integer) o[2], Color.WHITE, 64, 14, 150, v -> {
-                dlg[0].dismiss();
+                hideOverlay();
                 ui.post(act);
             });
             if (first == null) first = t;
             g.addView(t);
         }
         box.addView(g);
-        dlg[0] = cardDialog(box);
-        dlg[0].show();
-        if (first != null) first.requestFocus();
+        showOverlay(box, first);
     }
 
-    /** Opzioni meno usate, in una lista semplice. */
+    private void showMusicMenu() {
+        LinearLayout box = new LinearLayout(this);
+        box.setOrientation(LinearLayout.VERTICAL);
+        box.setPadding(dp(24), dp(22), dp(24), dp(18));
+        box.addView(title("Musica TV"));
+        android.widget.GridLayout g = new android.widget.GridLayout(this);
+        g.setColumnCount(5);
+        final int red = 0xFFFA243C;
+        Object[][] it = {
+                {"phone", "Usa il telefono", BLUE, (Runnable) this::showQr},
+                {"home", "Home", red, (Runnable) () -> web.loadUrl(MUSIC_HOME)},
+                {"search", "Cerca", 0xFF34C759, (Runnable) () -> web.loadUrl(MUSIC_SEARCH)},
+                {"note", "Libreria", 0xFFFF9500, (Runnable) () -> web.loadUrl(MUSIC_LIB)},
+                {"play", "In sottofondo", 0xFF5AC8FA, (Runnable) () -> moveTaskToBack(true)},
+                {"plus", "Più grande", 0xFF8E8E93, (Runnable) () -> changeZoom(1)},
+                {"minus", "Più piccolo", 0xFF8E8E93, (Runnable) () -> changeZoom(-1)},
+                {"reload", "Ricarica", 0xFF8E8E93, (Runnable) () -> web.reload()},
+                {"x", "Esci dall'account", 0xFF8E8E93, (Runnable) this::signOut},
+                {"power", "Chiudi l'app", 0xFFFF3B30, (Runnable) () -> { finishAndRemoveTask(); System.exit(0); }},
+        };
+        View first = null;
+        for (Object[] o : it) {
+            final Runnable act = (Runnable) o[3];
+            LinearLayout t = tile((String) o[0], (String) o[1], (Integer) o[2], Color.WHITE, 64, 14, 150, v -> {
+                hideOverlay();
+                ui.post(act);
+            });
+            if (first == null) first = t;
+            g.addView(t);
+        }
+        box.addView(g);
+        showOverlay(box, first);
+    }
+
+    private void signOut() {
+        CookieManager.getInstance().removeAllCookies(null);
+        CookieManager.getInstance().flush();
+        WebStorage.getInstance().deleteAllData();
+        web.clearCache(true);
+        toast("Account scollegato");
+        web.loadUrl(MUSIC_HOME);
+    }
+
+    /** Opzioni meno usate. */
     private void showMore() {
         final int engine = prefs().getInt("engine", 0);
-        final String[] items = {
-                pointerMode ? "Muovi con: puntatore  (cambia in: frecce tra i link)" : "Muovi con: frecce tra i link  (cambia in: puntatore)",
-                "Motore di ricerca: " + Search.NAMES[engine] + "  (cambia)",
-                prefs().getBoolean("phoneua", false) ? "Versione sito: telefono  (cambia in: PC)" : "Versione sito: PC  (cambia in: telefono)",
-                "Cancella cronologia e cookie"
+        LinearLayout box = new LinearLayout(this);
+        box.setOrientation(LinearLayout.VERTICAL);
+        box.setPadding(dp(24), dp(22), dp(24), dp(18));
+        box.addView(title("Altre opzioni"));
+        android.widget.GridLayout g = new android.widget.GridLayout(this);
+        g.setColumnCount(4);
+        boolean phoneUa = prefs().getBoolean("phoneua", false);
+        Object[][] it = {
+                {"search", "Ricerca: " + Search.NAMES[engine], 0xFF34C759, (Runnable) () -> {
+                    int n = (engine + 1) % Search.NAMES.length;
+                    prefs().edit().putInt("engine", n).apply();
+                    toast("Ricerca con " + Search.NAMES[n]);
+                }},
+                {"phone", phoneUa ? "Sito: telefono" : "Sito: PC", BLUE, (Runnable) this::toggleUa},
+                {"menu", pointerMode ? "Muovi: puntatore" : "Muovi: frecce", 0xFF8E8E93, (Runnable) this::togglePointerMode},
+                {"x", "Cancella dati", 0xFFFF3B30, (Runnable) this::clearData},
         };
-        new AlertDialog.Builder(this, android.R.style.Theme_Material_Light_Dialog_Alert)
-                .setTitle("Altre opzioni")
-                .setItems(items, (d, which) -> {
-                    switch (which) {
-                        case 0: togglePointerMode(); break;
-                        case 1:
-                            prefs().edit().putInt("engine", (engine + 1) % Search.NAMES.length).apply();
-                            toast("Ricerca con " + Search.NAMES[(engine + 1) % Search.NAMES.length]);
-                            break;
-                        case 2: toggleUa(); break;
-                        default: clearData();
-                    }
-                })
-                .show();
+        View first = null;
+        for (Object[] o : it) {
+            final Runnable act = (Runnable) o[3];
+            LinearLayout t = tile((String) o[0], (String) o[1], (Integer) o[2], Color.WHITE, 64, 14, 170, v -> {
+                hideOverlay();
+                ui.post(act);
+            });
+            if (first == null) first = t;
+            g.addView(t);
+        }
+        box.addView(g);
+        showOverlay(box, first);
     }
 
     private void togglePointerMode() {
@@ -781,6 +1017,15 @@ public class MainActivity extends Activity {
     }
 
     private void changeZoom(int dir) {
+        if (music()) {
+            int cur = vw(), idx = 3;
+            for (int i = 0; i < VWS.length; i++) if (VWS[i] >= cur) idx = i;
+            idx = Math.max(0, Math.min(VWS.length - 1, idx - dir));   // "piu' grande" = pagina piu' stretta
+            prefs().edit().putInt("vw", VWS[idx]).apply();
+            web.evaluateJavascript(Js.viewport(VWS[idx]), null);
+            toast("Dimensione " + (idx + 1) + " di " + VWS.length);
+            return;
+        }
         int z = prefs().getInt("zoom", 130), idx = 0;
         for (int i = 0; i < ZOOMS.length; i++) if (ZOOMS[i] <= z) idx = i;
         idx = Math.max(0, Math.min(ZOOMS.length - 1, idx + dir));
@@ -818,10 +1063,10 @@ public class MainActivity extends Activity {
             p.edit().putString("token", token).apply();
         }
         try {
-            server = new RemoteServer(token, readAssetBytes("remote.html"), new RemoteServer.Listener() {
+            server = new RemoteServer(token, readAssetBytes(music() ? "remote_music.html" : "remote.html"), new RemoteServer.Listener() {
                 @Override public void onMessage(final String text) { ui.post(() -> handle(text)); }
                 @Override public void onClientConnected() {
-                    ui.post(() -> { toast("Telefono collegato"); pushState(); });
+                    ui.post(() -> { hideOverlay(); toast("Telefono collegato"); pushState(); });
                 }
             });
             serverPort = server.start(PORT);
@@ -832,6 +1077,7 @@ public class MainActivity extends Activity {
     }
 
     private void showQr() {
+        if (overlay != null) hideOverlay();
         String url = remoteUrl();
         if (url == null || server == null) {
             toast("La TV non e' collegata alla rete (Wi-Fi/cavo)");
@@ -882,7 +1128,6 @@ public class MainActivity extends Activity {
         steps.addView(note);
         row.addView(steps);
         box.addView(row);
-        final Dialog[] dlg = new Dialog[1];
         TextView ok = new TextView(this);
         ok.setText("Chiudi");
         ok.setTextColor(Color.WHITE);
@@ -895,14 +1140,12 @@ public class MainActivity extends Activity {
         ok.setBackground(pill);
         ok.setFocusable(true);
         ok.setClickable(true);
-        ok.setOnClickListener(v -> dlg[0].dismiss());
+        ok.setOnClickListener(v -> hideOverlay());
         LinearLayout.LayoutParams blp = new LinearLayout.LayoutParams(dp(220), dp(52));
         blp.gravity = Gravity.CENTER_HORIZONTAL;
         blp.topMargin = dp(10);
         box.addView(ok, blp);
-        dlg[0] = cardDialog(box);
-        dlg[0].show();
-        ok.requestFocus();
+        showOverlay(box, ok);
     }
 
     private static Bitmap qr(String text, int size) {
@@ -950,7 +1193,7 @@ public class MainActivity extends Activity {
                     break;
                 case "text": insertText(m.optString("s")); break;
                 case "edit":
-                    web.evaluateJavascript(Js.edit(Math.max(0, Math.min(500, m.optInt("d"))), m.optString("s")), null);
+                    typeText(Math.max(0, Math.min(500, m.optInt("d"))), m.optString("s"));
                     hideImeIfRemote();
                     break;
                 case "go": openUrl(m.optString("u")); break;
@@ -979,6 +1222,10 @@ public class MainActivity extends Activity {
     }
 
     private void remoteMedia(String c) {
+        if (music()) {
+            pageMedia(c);
+            return;
+        }
         PlayerActivity p = PlayerActivity.instance;
         if (p != null) {
             p.command(c.equals("stop") ? "stop" : c.equals("toggle") ? "toggle" : "none", 0);
@@ -1012,7 +1259,7 @@ public class MainActivity extends Activity {
             case "menu": showMenu(); break;
             case "pgup": scrollBy(0, -web.getHeight() * 0.8f); break;
             case "pgdn": scrollBy(0, web.getHeight() * 0.8f); break;
-            case "bs": web.evaluateJavascript(Js.edit(1, ""), null); break;
+            case "bs": typeText(1, ""); break;
             case "enter": webKey(KeyEvent.KEYCODE_ENTER); break;
             case "tab": webKey(KeyEvent.KEYCODE_TAB); break;
             default: break;
@@ -1046,6 +1293,7 @@ public class MainActivity extends Activity {
     @Override
     protected void onResume() {
         super.onResume();
+        if (music()) stopService(new Intent(this, KeepAliveService.class));
         web.onResume();
         CookieManager.getInstance().flush();
     }
@@ -1054,6 +1302,15 @@ public class MainActivity extends Activity {
     protected void onPause() {
         CookieManager.getInstance().flush();
         super.onPause();
+        // Musica: se sta suonando e esco dall'app, tengo vivo il processo
+        if (music() && playing) {
+            try {
+                Intent i = new Intent(this, KeepAliveService.class);
+                if (Build.VERSION.SDK_INT >= 26) startForegroundService(i);
+                else startService(i);
+            } catch (Exception ignored) {
+            }
+        }
     }
 
     @Override
