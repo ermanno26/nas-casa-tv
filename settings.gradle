@@ -16,3 +16,5 @@ rootProject.name = "NasCasaTV"
 include ':app'
 include ':cleaner'
 include ':home'
+include ':music'
+include ':browser'

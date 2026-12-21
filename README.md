@@ -130,3 +130,24 @@ lo sfondo puo' essere una foto presa da una cartella del NAS.
 ### 9b. Sfondi con PNG: WebDAV
 Il server DLNA di Ugreen mostra solo i JPG. Nel menu Wallpaper c'e' "Foto dal NAS con WebDAV (anche PNG)":
 sul NAS Pannello di controllo > Servizio file > WebDAV (HTTP, porta 5005), utente di sola lettura sulla cartella.
+
+## 10. Musica TV (Apple Music sulla TV)
+Modulo `music`: involucro leggero attorno a music.apple.com, con login Apple (anche in finestra di accesso),
+navigazione con le frecce, tasti multimediali, musica in sottofondo, menu (Menu / Indietro dalla home):
+zoom, Libreria, esci dall'account. Niente account Apple Developer: usa il sito ufficiale.
+Test della navigazione: `python3 tests/music/nav_test.py music/src/main/assets/tvnav.js $PWD/tests/music/mock.html`.
+Installazione: `py music_install.py 192.168.1.30 music-apk.zip`.
+
+## 11. Browser TV (browser senza pubblicita' + telecomando da telefono)
+Modulo `browser`: WebView veloce con puntatore mosso dalle frecce (OK = clic), ricerca (Google di default),
+blocco dei domini pubblicitari + popup + riquadri annuncio, lettore video integrato (ExoPlayer) per i link
+mp4/m3u8/..., e un mini server sulla rete di casa: il telefono apre la pagina del telecomando (touchpad, frecce,
+tastiera, controlli video) scansionando il QR (Menu > Telecomando dal telefono). Nessun servizio esterno.
+Test: `python3 tests/browser/remote_test.py` (server + telecomando), `tests/browser/js_test.py` e `LogicTest.java`.
+Installazione: `py browser_install.py 192.168.1.30 browser-apk.zip`.
+
+
+### Browser TV v2 (grafica chiara)
+Tema chiaro, icone tonde con etichetta: barra in alto (Indietro, Home, Ricarica, Telefono, Altro), menu "Cosa vuoi fare?" a cerchi,
+schermata QR a 3 passi, pagina iniziale con scorciatoie tonde, telecomando telefono con 4 schede (Tocca, Frecce, Scrivi, Video).
+Le icone sono disegnate dal codice (Ico.java): nessuna immagine, peso minimo. Installazione identica alla v1.
