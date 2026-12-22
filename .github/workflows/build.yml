@@ -47,3 +47,8 @@ jobs:
           path: browser/build/outputs/apk/debug/browser-debug.apk
           if-no-files-found: error
 
+      - uses: actions/upload-artifact@v4
+        with:
+          name: musictv-apk
+          path: musictv/build/outputs/apk/debug/musictv-debug.apk
+          if-no-files-found: error
