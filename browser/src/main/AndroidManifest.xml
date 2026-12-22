@@ -36,32 +36,6 @@
             </intent-filter>
         </activity>
 
-        <!-- Musica TV: seconda icona, stessa app. Processo e cookie separati dal browser. -->
-        <activity
-            android:name=".MusicActivity"
-            android:configChanges="keyboard|keyboardHidden|navigation|orientation|screenSize|uiMode|smallestScreenSize|screenLayout"
-            android:exported="true"
-            android:icon="@drawable/ic_music"
-            android:banner="@drawable/banner_music"
-            android:label="Musica TV"
-            android:launchMode="singleTask"
-            android:process=":music"
-            android:screenOrientation="landscape"
-            android:taskAffinity="it.nascasa.browser.music"
-            android:windowSoftInputMode="adjustPan">
-            <intent-filter>
-                <action android:name="android.intent.action.MAIN" />
-                <category android:name="android.intent.category.LAUNCHER" />
-                <category android:name="android.intent.category.LEANBACK_LAUNCHER" />
-            </intent-filter>
-        </activity>
-
-        <service
-            android:name=".KeepAliveService"
-            android:exported="false"
-            android:foregroundServiceType="mediaPlayback"
-            android:process=":music" />
-
         <activity
             android:name=".PlayerActivity"
             android:configChanges="keyboard|keyboardHidden|navigation|orientation|screenSize|uiMode|smallestScreenSize|screenLayout"

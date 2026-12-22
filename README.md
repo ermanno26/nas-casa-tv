@@ -163,3 +163,15 @@ con il telefono collegato la tastiera a schermo della TV viene nascosta.
 - Musica TV: pagina di Apple Music a larghezza virtuale 1280 (non piu' zoom CSS: il player resta visibile), sfocature "vetro" spente,
   puntatore + telecomando da telefono (login e ricerca scritti dal telefono), tasti multimediali, musica in sottofondo.
 - Il vecchio modulo `music` e' stato rimosso (music_install.py non serve piu').
+
+### Music TV (nuova, app separata) - da AMTV 1.0.9
+Modulo `musictv`: codice di https://github.com/megarohas/apple-music-android-tv (MIT, vedi `musictv/LICENSE-AMTV` e `NOTICE-AMTV`),
+ricompilato come `it.music.tv.personal.v2` (non tocca la Music TV gia' installata, `it.music.tv.personal`).
+Interfaccia TV vera sopra il player ufficiale music.apple.com (Widevine/DRM di Apple, nessun aggiramento).
+Installazione: artifact `musictv-apk`, poi `py musictv_install.py <IP-TV> musictv-apk.zip`.
+Diagnostica: `py musictv_log.py <IP-TV>` crea sul Desktop musictv_log.txt e musictv_schermo.png.
+Il vecchio tentativo "Musica TV" dentro Browser TV e' stato tolto (resta solo il browser).
+
+### Browser TV v5
+- Menu dei pallini: nuovi tasti "Ricarica la pagina" e "Indietro" (4 colonne x 3 righe).
+- Ripresa automatica: se un video resta fermo ~12 s riprova da solo; se resta fermo ancora, ricarica la pagina (max 3 volte, 1 ogni 40 s). Se il motore della pagina si chiude, il WebView viene ricreato e la pagina ricaricata.

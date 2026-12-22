@@ -269,6 +269,7 @@ public class MainActivity extends Activity {
         if (Build.VERSION.SDK_INT >= 26 && music()) web.setRendererPriorityPolicy(WebView.RENDERER_PRIORITY_IMPORTANT, false);
         web.addJavascriptInterface(new Object() {
             @JavascriptInterface public void playing(boolean p) { playing = p; }
+            @JavascriptInterface public void stuck() { ui.post(() -> autoReload("Video bloccato")); }
         }, "TVBridge");
         web.addJavascriptInterface(new Object() {
             @JavascriptInterface public String links() { return linksJson(); }
@@ -334,6 +335,14 @@ public class MainActivity extends Activity {
                 afterPage(v, url);
                 pushState();
             }
+
+            @Override
+            public boolean onRenderProcessGone(WebView v, android.webkit.RenderProcessGoneDetail d) {
+                // Il motore della pagina e' morto (memoria finita o crash): ricreo il WebView e ricarico
+                if (v != web) return true;
+                ui.post(MainActivity.this::rebuildWeb);
+                return true;
+            }
         });
 
         web.setWebChromeClient(new WebChromeClient() {
@@ -396,6 +405,31 @@ public class MainActivity extends Activity {
                 hideCustom();
             }
         });
+    }
+
+    private long lastAuto;
+    private int autoCount;
+
+    /** Ricarica da solo la pagina quando qualcosa si blocca (al massimo una volta ogni 40 secondi). */
+    private void autoReload(String why) {
+        long now = android.os.SystemClock.uptimeMillis();
+        if (now - lastAuto < 40000 || isStart(web.getUrl())) return;
+        if (now - lastAuto > 300000) autoCount = 0;
+        if (++autoCount > 3) return;                  // non ricarico all'infinito
+        lastAuto = now;
+        toast(why + ": ricarico la pagina");
+        web.reload();
+    }
+
+    private void rebuildWeb() {
+        String url = web.getUrl();
+        try { root.removeView(web); web.destroy(); } catch (Exception ignored) { }
+        web = new WebView(this);
+        setupWeb();
+        root.addView(web, 0, new FrameLayout.LayoutParams(-1, -1));
+        toast("Pagina riavviata");
+        if (url == null || url.startsWith("about:")) loadStart(); else web.loadUrl(url);
+        web.requestFocus();
     }
 
     private WebView activeWeb() {
@@ -470,6 +504,7 @@ public class MainActivity extends Activity {
         }
         if (!isStart(url)) {
             v.evaluateJavascript(ads.injectJs(), null);
+            if (v == web) v.evaluateJavascript(readAssetText("watchdog.js"), null);
         }
         if (!pointerMode) {
             v.evaluateJavascript(readAssetText("tvnav.js"), null);
@@ -890,12 +925,14 @@ public class MainActivity extends Activity {
         box.setPadding(dp(24), dp(22), dp(24), dp(18));
         box.addView(title("Cosa vuoi fare?"));
         android.widget.GridLayout g = new android.widget.GridLayout(this);
-        g.setColumnCount(5);
+        g.setColumnCount(4);
         final String ad = ads.enabled ? "Pubblicità: bloccata" : "Pubblicità: sì";
         Object[][] it = {
+                {"reload", "Ricarica la pagina", 0xFFFF9500, (Runnable) () -> web.reload()},
+                {"back", "Indietro", 0xFF8E8E93, (Runnable) () -> { if (web.canGoBack()) web.goBack(); else loadStart(); }},
                 {"phone", "Usa il telefono", BLUE, (Runnable) this::showQr},
                 {"search", "Cerca", 0xFF34C759, (Runnable) this::askAddress},
-                {"star", "Salva nei preferiti", 0xFFFF9500, (Runnable) this::addFavorite},
+                {"star", "Salva nei preferiti", 0xFFFFCC00, (Runnable) this::addFavorite},
                 {"plus", "Testo più grande", 0xFF5AC8FA, (Runnable) () -> changeZoom(1)},
                 {"minus", "Testo più piccolo", 0xFF5AC8FA, (Runnable) () -> changeZoom(-1)},
                 {"shield", ad, ads.enabled ? 0xFFAF52DE : 0xFF8E8E93, (Runnable) () -> {
