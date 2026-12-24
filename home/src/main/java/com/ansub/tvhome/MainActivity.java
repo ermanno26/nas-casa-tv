@@ -855,7 +855,16 @@ public class MainActivity extends Activity {
         FrameLayout card = new FrameLayout(this);
         final GradientDrawable bg = new GradientDrawable();
         bg.setCornerRadius(px(RADIUS));
-        if (banner != null) {
+        // Glass logos: the banner's background is taken off and only the logo sits on a glass tile.
+        // Banners without a clear background (photos) stay as they are.
+        final Drawable logo = banner != null && GLASS_LOGOS ? glassLogo(banner, w, h) : null;
+        if (logo != null) {
+            bg.setColor(0x13FFFFFF);
+            bg.setStroke(Math.max(1, px(2)), 0x17FFFFFF);
+            ImageView iv = new ImageView(this);
+            iv.setImageDrawable(logo);
+            card.addView(iv, new FrameLayout.LayoutParams(-1, -1));
+        } else if (banner != null) {
             bg.setColor(0xFF1E1A1C);
             ImageView iv = new ImageView(this);
             iv.setImageDrawable(fit(banner, w, h));
@@ -896,7 +905,7 @@ public class MainActivity extends Activity {
             caption.setVisibility(View.INVISIBLE);
         }
 
-        final boolean glass = banner == null;
+        final boolean glass = banner == null || logo != null;
         card.setOnFocusChangeListener((v, has) -> {
             if (has) focusedKey = key;
             lift(v, bg, has, glass ? 0x13FFFFFF : 0xFF1E1A1C, glass ? 0x38FFFFFF : 0xFF1E1A1C,
@@ -1785,6 +1794,39 @@ public class MainActivity extends Activity {
 
     // Draws a banner once into a tile-sized bitmap (center-cropped). Some apps ship huge banners
     // that Android 9 refuses to draw ("Canvas: trying to draw too large bitmap"); this also saves RAM.
+    private static final boolean GLASS_LOGOS = true;
+
+    /** The banner with its background removed, centred and sized for a w x h glass tile; null = keep the banner. */
+    private Drawable glassLogo(Drawable banner, int w, int h) {
+        try {
+            Bitmap src = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888);
+            int iw = banner.getIntrinsicWidth(), ih = banner.getIntrinsicHeight();
+            if (iw <= 0 || ih <= 0) { iw = w; ih = h; }
+            float sc = Math.max((float) w / iw, (float) h / ih);
+            int dw = Math.round(iw * sc), dh = Math.round(ih * sc);
+            banner.setBounds((w - dw) / 2, (h - dh) / 2, (w - dw) / 2 + dw, (h - dh) / 2 + dh);
+            banner.draw(new Canvas(src));
+            int[] px = new int[w * h];
+            src.getPixels(px, 0, w, 0, 0, w, h);
+            src.recycle();
+            GlassLogo.Result r = GlassLogo.process(px, w, h);
+            if (r == null) return null;
+            int bw = r.box[2] - r.box[0] + 1, bh = r.box[3] - r.box[1] + 1;
+            Bitmap cut = Bitmap.createBitmap(bw, bh, Bitmap.Config.ARGB_8888);
+            cut.setPixels(r.px, r.box[1] * w + r.box[0], w, 0, 0, bw, bh);
+            float s = Math.min(Math.min(w * 0.70f / bw, h * 0.58f / bh), 1.6f);
+            int lw = Math.max(1, Math.round(bw * s)), lh = Math.max(1, Math.round(bh * s));
+            Bitmap out = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888);
+            android.graphics.Paint p = new android.graphics.Paint(android.graphics.Paint.FILTER_BITMAP_FLAG | android.graphics.Paint.ANTI_ALIAS_FLAG);
+            new Canvas(out).drawBitmap(cut, null,
+                    new android.graphics.Rect((w - lw) / 2, (h - lh) / 2, (w - lw) / 2 + lw, (h - lh) / 2 + lh), p);
+            cut.recycle();
+            return new BitmapDrawable(getResources(), out);
+        } catch (Throwable t) {
+            return null;
+        }
+    }
+
     private Drawable fit(Drawable d, int w, int h) {
         try {
             Bitmap b = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888);
